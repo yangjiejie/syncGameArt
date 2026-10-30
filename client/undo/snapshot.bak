@@ -48,8 +48,6 @@
     "Assets\\Script.meta": "b4448186636d22914ec34ef9515bf0d8",
     "Assets\\StreamingAssets.meta": "be591b861fd96ee3563c9622846e6e38",
     "Assets\\ThiredPart.meta": "90a1b71b7420a544b090bbbd17535905",
-    "Assets\\新建 文本文档 (2).txt": "d41d8cd98f00b204e9800998ecf8427e",
-    "Assets\\新建 文本文档.txt": "d41d8cd98f00b204e9800998ecf8427e",
     "Assets\\Art\\Animations.meta": "96e24bfe78430c04f6e3bbbeb92bfbb1",
     "Assets\\Art\\Audio.meta": "498a414719f61edd8d4f3096856b2a9c",
     "Assets\\Art\\Characters.meta": "e1388c1b6607875c26ac3351d362c02c",
@@ -6578,5 +6576,8 @@
     "tools\\编辑器插件\\DOTween\\Modules\\DOTweenModuleUnityVersion.cs": "45232a2fcc32328c0597880ce6a559dd",
     "tools\\编辑器插件\\DOTween\\Modules\\DOTweenModuleUtils.cs": "f17f7cdca3b3b82b87e965bcc2387c02"
   },
-  "pending": []
+  "pending": [
+    "Assets\\新建 文本文档 (2).txt",
+    "Assets\\新建 文本文档.txt"
+  ]
 }
