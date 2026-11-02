@@ -213,6 +213,18 @@ def undo_make(log):
         log("ERR   撤销失败: " + str(e))
 
 
+def clean_output(log):
+    try:
+        if exists(OUT):
+            shutil.rmtree(OUT)
+        os.makedirs(OUT, exist_ok=True)
+        write_pending([])  # 同时清空待删清单
+        log("已清空输出目录: " + OUT)
+        log("输出已干净。需要全量同步请直接点 [制作底包版本]; 想重新产包点 [制作热更版本] 即可。")
+    except OSError as e:
+        log("ERR   清理失败: " + str(e))
+
+
 # ---------------- 制作底包 / 热更 ----------------
 def make_base(source, extra, log):
     if not isdir(source):
@@ -254,7 +266,15 @@ def make_hot(source, extra, log):
     added, modified, deleted = diff(cur, state.get("files", {}))
     backup_snapshot()
 
-    os.makedirs(OUT, exist_ok=True)
+    # 热更 = 纯增量: 每次先清空输出, 只写入"相对上次包"的改动, 避免把底包全量也带出去
+    try:
+        if exists(OUT):
+            shutil.rmtree(OUT)
+        os.makedirs(OUT)
+    except OSError as e:
+        log("ERR   无法准备输出目录: " + str(e))
+        return
+
     n = 0
     for rel in added + modified:
         if _copy_into(source, rel, OUT, log):
@@ -262,19 +282,13 @@ def make_hot(source, extra, log):
             log(("ADD   " if rel in added else "UPD   ") + rel)
     pending = list(state.get("pending", []))
     for rel in deleted:
-        dp = join(OUT, rel)
-        try:
-            if exists(dp):
-                os.remove(dp)
-        except OSError:
-            pass
         if rel not in pending:
             pending.append(rel)
         log("DEL   " + rel)
     write_pending(pending)
     save_state(cur, pending)
     log("")
-    log("热更制作完成: 新增/更新 %d 个文件, 删除 %d 个 (累计待删 %d, 见 pendingDelList.txt)" % (n, len(deleted), len(pending)))
+    log("热更制作完成(纯增量): 新增/更新 %d 个文件, 删除 %d 个 (累计待删 %d, 见 pendingDelList.txt)" % (n, len(deleted), len(pending)))
     log("输出目录: " + OUT)
     log("→ 把整个 [输出] 文件夹同步到远端, 远端用本工具点 [应用包] 即可。")
 
@@ -406,6 +420,8 @@ def run_cli(a):
         make_base(source, extra, print)
     elif a.hot:
         make_hot(source, extra, print)
+    elif a.clean:
+        clean_output(print)
     elif a.preview:
         preview_hot(source, extra, print)
     elif a.apply:
@@ -490,6 +506,14 @@ def run_gui():
     undo1_btn = ttk.Button(box, text="撤销上次制作", command=do_undo1, width=20)
     undo1_btn.grid(row=2, column=1, padx=6, pady=2, sticky="w")
 
+    def do_clean():
+        if messagebox.askyesno("清理输出目录", "将清空 mygit\\输出\\ 下的全部内容(含 pendingDelList.txt), 不影响基线快照。继续?"):
+            log1.delete("1.0", "end")
+            run_task("正在清理输出目录", lambda lg: clean_output(lg), L1)
+
+    clean_btn = ttk.Button(box, text="清理输出目录", command=do_clean, width=20)
+    clean_btn.grid(row=3, column=0, padx=6, pady=2, sticky="w")
+
     ttk.Label(f1, text="包输出在 mygit\\输出\\ , 把它整个同步到远端机器即可; 删除清单在 输出\\pendingDelList.txt").grid(row=3, column=0, columnspan=3, sticky="w")
     f1.columnconfigure(1, weight=1)
     f1.rowconfigure(4, weight=1)
@@ -533,7 +557,7 @@ def run_gui():
 
     # ============ 后台执行: 动画进度条 + 状态栏, 界面不再卡死 ============
     busy = {"flag": False}
-    all_btns = [base_btn, hot_btn, prev_btn, undo1_btn, apply_btn, undo2_btn]
+    all_btns = [base_btn, hot_btn, prev_btn, undo1_btn, clean_btn, apply_btn, undo2_btn]
 
     def set_busy_state(running):
         st = "disabled" if running else "normal"
@@ -587,6 +611,7 @@ def main():
     p = argparse.ArgumentParser(description="Unity 增量同步工具 (mygit v4)")
     p.add_argument("--base", action="store_true", help="制作底包版本(全部资源)")
     p.add_argument("--hot", action="store_true", help="制作热更版本(只打包改动)")
+    p.add_argument("--clean", action="store_true", help="清理输出目录(不影响基线)")
     p.add_argument("--preview", action="store_true", help="预览与上次包相比的改动")
     p.add_argument("--apply", action="store_true", help="远端应用包(覆盖+删除)")
     p.add_argument("--undo", action="store_true", help="撤销上次操作(--mode remote 为远端撤销)")
