@@ -5,7 +5,7 @@ Unity 增量同步工具 (mygit v4)
 =============================
 只两个主操作, 术语对齐游戏开发:
   [制作底包版本] 第一次/发版用: 打包工程全部有效资源(.meta 算), 输出到 mygit/输出/
-  [制作热更版本] 日常用: 只打包相对上一次包有改动的文件; 删除的写进 输出/pendingDelList.txt
+  [制作热更版本] 日常用: 打包相对底包(所有累计改动)的文件, 含之前各次热更的内容; 删除的写进 输出/pendingDelList.txt
   [应用包]       远端机器用: 把 输出/ 覆盖进本机工程, 并按 pendingDelList.txt 删除多余文件
   [撤销]         两端都可撤销上一步
 
@@ -23,8 +23,21 @@ import argparse
 import threading
 from os.path import join, dirname, exists, abspath, relpath, isdir
 
-HERE = dirname(os.path.abspath(__file__))          # mygit/client (工具内部, 不同步)
-ROOT = dirname(HERE)                               # mygit
+# 路径定位: 区分"直接跑 .py" 与 "冻结石化后的 exe"
+#   .py 版: 脚本在 mygit/client/, 内部状态也在 client/, 输出到 mygit/输出
+#   exe 版:  exe 在 mygit/, 复用 mygit/client/ 作为内部状态目录(保留已有基线), 输出到 mygit/输出
+if getattr(sys, "frozen", False):
+    _exe_dir = dirname(sys.executable)
+    _client = join(_exe_dir, "client")
+    if exists(_client):
+        HERE = _client
+        ROOT = dirname(HERE)            # mygit
+    else:
+        HERE = _exe_dir
+        ROOT = _exe_dir
+else:
+    HERE = dirname(os.path.abspath(__file__))   # mygit/client
+    ROOT = dirname(HERE)                        # mygit
 OUT = join(ROOT, "输出")                            # ← 同步给远端的包
 PENDING = join(OUT, "pendingDelList.txt")           # 待删除列表(随包走)
 SNAPSHOT = join(HERE, "snapshot.json")              # 基线快照(内部)
@@ -68,8 +81,9 @@ def load_state():
     return None
 
 
-def save_state(files, pending):
-    json.dump({"files": files, "pending": pending},
+def save_state(base_files, pending):
+    # base_files: 底包基线快照(热更时保持不变); pending: 相对底包的累计待删清单
+    json.dump({"base": base_files, "pending": pending},
               open(SNAPSHOT, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 
 
@@ -255,18 +269,25 @@ def make_base(source, extra, log):
 
 def make_hot(source, extra, log):
     state = load_state()
-    if state is None:
-        log("还没有底包记录, 请先点 [制作底包版本]。")
+    base = (state or {}).get("base")
+    if base is None and state and "files" in state:
+        base = state["files"]   # 兼容旧版快照(只有 files 键)
+    if base is None:
+        log("还没有底包记录, 请先点 [制作底包版本] 让基线对齐。")
         return
     if not isdir(source):
         log("工程目录不存在: " + source)
         return
     ign = build_ignore(source, extra)
     cur = scan_source(source, ign)
-    added, modified, deleted = diff(cur, state.get("files", {}))
-    backup_snapshot()
 
-    # 热更 = 纯增量: 每次先清空输出, 只写入"相对上次包"的改动, 避免把底包全量也带出去
+    # 热更 = 相对底包基线的【累计】差异: 输出含所有相对底包有改动的文件
+    # (新增 + 修改), 删除清单同样相对底包累计 —— 这样多次热更后输出目录始终
+    # 包含底包外的全部内容, 直接拷贝过去就是完整的。
+    changed = [r for r in cur if r not in base or cur[r] != base[r]]   # 新增/修改(累计)
+    deleted = [r for r in base if r not in cur]                        # 删除(累计, 相对底包)
+
+    backup_snapshot()
     try:
         if exists(OUT):
             shutil.rmtree(OUT)
@@ -276,34 +297,37 @@ def make_hot(source, extra, log):
         return
 
     n = 0
-    for rel in added + modified:
+    for rel in sorted(changed):
         if _copy_into(source, rel, OUT, log):
             n += 1
-            log(("ADD   " if rel in added else "UPD   ") + rel)
-    pending = list(state.get("pending", []))
-    for rel in deleted:
-        if rel not in pending:
-            pending.append(rel)
+            log(("ADD   " if rel not in base else "UPD   ") + rel)
+    pending = sorted(deleted)
+    for rel in pending:
         log("DEL   " + rel)
     write_pending(pending)
-    save_state(cur, pending)
+    save_state(base, pending)   # 底包基线保持不变, 仅刷新待删清单
     log("")
-    log("热更制作完成(纯增量): 新增/更新 %d 个文件, 删除 %d 个 (累计待删 %d, 见 pendingDelList.txt)" % (n, len(deleted), len(pending)))
+    log("热更制作完成(累计自底包): 新增/更新 %d 个文件, 删除 %d 个 (见 pendingDelList.txt)" % (n, len(deleted)))
     log("输出目录: " + OUT)
-    log("→ 把整个 [输出] 文件夹同步到远端, 远端用本工具点 [应用包] 即可。")
+    log("→ 输出已含底包外的全部改动, 把整个 [输出] 文件夹同步到远端, 远端点 [应用包] 即可。")
 
 
 def preview_hot(source, extra, log):
     state = load_state()
-    if state is None:
+    base = (state or {}).get("base")
+    if base is None and state and "files" in state:
+        base = state["files"]   # 兼容旧版快照(只有 files 键)
+    if base is None:
         log("还没有底包记录, 请先点 [制作底包版本]。")
         return
     if not isdir(source):
         log("工程目录不存在: " + source)
         return
     cur = scan_source(source, build_ignore(source, extra))
-    added, modified, deleted = diff(cur, state.get("files", {}))
-    log("与上次包相比: 新增 %d, 修改 %d, 删除 %d" % (len(added), len(modified), len(deleted)))
+    added = [r for r in cur if r not in base]
+    modified = [r for r in cur if r in base and cur[r] != base[r]]
+    deleted = [r for r in base if r not in cur]
+    log("与底包相比(累计): 新增 %d, 修改 %d, 删除 %d" % (len(added), len(modified), len(deleted)))
     for r in added[:80]:
         log("  + " + r)
     for r in modified[:80]:
@@ -499,7 +523,7 @@ def run_gui():
 
     base_btn = ttk.Button(box, text="制作底包版本 (第一次/发版用: 全部资源)", command=do_base, width=44)
     base_btn.grid(row=0, column=0, padx=6, pady=5, sticky="w")
-    hot_btn = ttk.Button(box, text="制作热更版本 (日常用: 只打包有改动的)", command=do_hot, width=44)
+    hot_btn = ttk.Button(box, text="制作热更版本 (含底包外的全部累计改动)", command=do_hot, width=44)
     hot_btn.grid(row=1, column=0, padx=6, pady=5, sticky="w")
     prev_btn = ttk.Button(box, text="预览改动", command=do_prev, width=20)
     prev_btn.grid(row=2, column=0, padx=6, pady=2, sticky="w")
@@ -608,6 +632,16 @@ def run_gui():
 
 
 def main():
+    # 窗口模式(--windowed)下 sys.stdout/stderr 为 None, 重定向避免 print 报错(CLI 调用也留痕)
+    if sys.stdout is None:
+        try:
+            logp = os.path.join(os.path.dirname(sys.executable), "mygit_cli.log")
+            sys.stdout = open(logp, "a", encoding="utf-8")
+            sys.stderr = sys.stdout
+        except OSError:
+            sys.stdout = open(os.devnull, "w")
+            sys.stderr = sys.stdout
+
     p = argparse.ArgumentParser(description="Unity 增量同步工具 (mygit v4)")
     p.add_argument("--base", action="store_true", help="制作底包版本(全部资源)")
     p.add_argument("--hot", action="store_true", help="制作热更版本(只打包改动)")
