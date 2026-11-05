@@ -15,9 +15,7 @@ if errorlevel 1 (
 )
 
 echo [2/2] 打包 exe (窗口模式, 单文件) ...
-pyinstaller --onefile --windowed --name mygit_client ^
-            --distpath "%~dp0" --workpath "%~dp0build_tmp" ^
-            mygit_client.py
+pyinstaller --onefile --windowed --name mygit_client --distpath "%~dp0" --workpath "%~dp0build_tmp" mygit_client.py
 
 if exist "%~dp0mygit_client.exe" (
     echo.

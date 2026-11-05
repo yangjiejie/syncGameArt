@@ -1,5 +1,6 @@
 {
   "source": "D:/studycode/SCG",
   "target": "D:\\studycode\\SCG",
-  "extra": ""
+  "extra": "",
+  "include": "Assets/Art"
 }

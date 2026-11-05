@@ -49,16 +49,17 @@ DEFAULT_SOURCE = r"D:\studycode\SCG"
 DEFAULT_TARGET = r"D:\studycode\SCG"
 DEFAULT_IGNORE = {"Library", "Temp", "Logs", "obj", "Build", "Builds",
                   ".vs", ".git", "MemoryCaptures", "node_modules", "UserSettings"}
+DEFAULT_INCLUDE = "Assets/Art"   # 强制包含(例外): 即使被 .gitignore 忽略也纳入热更同步
 
 
 # ---------------- 配置 / 状态 ----------------
 def load_config():
-    cfg = {"source": DEFAULT_SOURCE, "target": DEFAULT_TARGET, "extra": ""}
+    cfg = {"source": DEFAULT_SOURCE, "target": DEFAULT_TARGET, "extra": "", "include": DEFAULT_INCLUDE}
     if exists(CONFIG):
         try:
             d = json.load(open(CONFIG, encoding="utf-8"))
-            for k in ("source", "target", "extra"):
-                if k in d:
+            for k in ("source", "target", "extra", "include"):
+                if k in d and d[k] is not None:
                     cfg[k] = d[k]
         except Exception:
             pass
@@ -81,9 +82,11 @@ def load_state():
     return None
 
 
-def save_state(base_files, pending):
-    # base_files: 底包基线快照(热更时保持不变); pending: 相对底包的累计待删清单
-    json.dump({"base": base_files, "pending": pending},
+def save_state(base_files, last_files, pending):
+    # base_files: 底包基线快照(模式一累计用, 模式二会推进)
+    # last_files: 上次热更状态(模式二增量用); 一般为最近一次热更的版本
+    # pending: 待删清单
+    json.dump({"base": base_files, "last": last_files, "pending": pending},
               open(SNAPSHOT, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 
 
@@ -125,19 +128,25 @@ def parse_gitignore(source):
     return bare, prefixes
 
 
-def build_ignore(source, extra):
+def build_ignore(source, extra, include=None):
     bare = set(DEFAULT_IGNORE)
     prefixes = set()
     b, pfx = parse_gitignore(source)
     bare |= b
     prefixes |= pfx
     bare |= {x.strip() for x in (extra or "").split(",") if x.strip()}
-    return bare, prefixes
+    # 强制包含(例外): 即使命中 gitignore, 这些全路径前缀下的内容也纳入同步
+    inc = {x.strip().replace("\\", "/").rstrip("/")
+           for x in (include or "").split(",") if x.strip()}
+    return bare, prefixes, inc
 
 
 def _ignore_desc(ignore):
-    bare, prefixes = ignore
-    return ", ".join(sorted(bare) + [p + "(子路径)" for p in sorted(prefixes)])
+    bare, prefixes, inc = ignore
+    s = ", ".join(sorted(bare) + [p + "(子路径)" for p in sorted(prefixes)])
+    if inc:
+        s += "  |  强制包含(例外): " + ", ".join(sorted(inc))
+    return s
 
 
 def _md5(path, chunk=1 << 20):
@@ -151,18 +160,30 @@ def _md5(path, chunk=1 << 20):
     return h.hexdigest()
 
 
+def _under_include(child, inc):
+    """child 是否落在某个强制包含(例外)前缀下。"""
+    for p in inc:
+        if child == p or child.startswith(p + "/"):
+            return True
+    return False
+
+
 def scan_source(source, ignore):
     files = {}
     if not isdir(source):
         return files
-    bare, prefixes = ignore
+    bare, prefixes, inc = ignore
     for dp, dns, fns in os.walk(source):
         rel = relpath(dp, source).replace(os.sep, "/")
         keep = []
         for d in dns:
+            child = d if rel == "." else rel + "/" + d
+            # 例外优先: 命中也强制保留, 不被 gitignore 剪枝
+            if _under_include(child, inc):
+                keep.append(d)
+                continue
             if d in bare:
                 continue
-            child = d if rel == "." else rel + "/" + d
             if child in prefixes:
                 continue
             keep.append(d)
@@ -240,11 +261,11 @@ def clean_output(log):
 
 
 # ---------------- 制作底包 / 热更 ----------------
-def make_base(source, extra, log):
+def make_base(source, extra, include, log):
     if not isdir(source):
         log("工程目录不存在: " + source)
         return
-    ign = build_ignore(source, extra)
+    ign = build_ignore(source, extra, include)
     files = scan_source(source, ign)
     backup_snapshot()
     try:
@@ -260,30 +281,39 @@ def make_base(source, extra, log):
             n += 1
             log("ADD   " + rel)
     write_pending([])  # 底包不含删除
-    save_state(files, [])
+    save_state(files, files, [])
     log("")
     log("底包制作完成: 共 %d 个有效文件 (已忽略: %s)" % (n, _ignore_desc(ign)))
     log("输出目录: " + OUT)
     log("→ 把整个 [输出] 文件夹同步到远端工程(覆盖)即可, 之后可点 [制作热更版本] 做日常增量。")
 
 
-def make_hot(source, extra, log):
+def _load_refs():
+    """返回 (base, last) 两个基线引用; 兼容旧版只有 files 键的快照。"""
     state = load_state()
-    base = (state or {}).get("base")
-    if base is None and state and "files" in state:
-        base = state["files"]   # 兼容旧版快照(只有 files 键)
+    if not state:
+        return None, None
+    base = state.get("base")
+    last = state.get("last")
+    if base is None and "files" in state:   # 旧版兼容: files 同时充当 base/last
+        base = last = state["files"]
+    return base, last
+
+
+def make_hot(source, extra, include, log):
+    """模式一(累计自底包): 输出相对底包基线的全部改动; 底包基线保持不变(会越攒越大),
+    但会把 '上次热更' 引用推进到本次, 以便模式二能正确计算增量。"""
+    base, _ = _load_refs()
     if base is None:
         log("还没有底包记录, 请先点 [制作底包版本] 让基线对齐。")
         return
     if not isdir(source):
         log("工程目录不存在: " + source)
         return
-    ign = build_ignore(source, extra)
+    ign = build_ignore(source, extra, include)
     cur = scan_source(source, ign)
 
     # 热更 = 相对底包基线的【累计】差异: 输出含所有相对底包有改动的文件
-    # (新增 + 修改), 删除清单同样相对底包累计 —— 这样多次热更后输出目录始终
-    # 包含底包外的全部内容, 直接拷贝过去就是完整的。
     changed = [r for r in cur if r not in base or cur[r] != base[r]]   # 新增/修改(累计)
     deleted = [r for r in base if r not in cur]                        # 删除(累计, 相对底包)
 
@@ -305,29 +335,70 @@ def make_hot(source, extra, log):
     for rel in pending:
         log("DEL   " + rel)
     write_pending(pending)
-    save_state(base, pending)   # 底包基线保持不变, 仅刷新待删清单
+    save_state(base, cur, pending)   # 底包基线不变, 仅把 last 推进到本次
     log("")
     log("热更制作完成(累计自底包): 新增/更新 %d 个文件, 删除 %d 个 (见 pendingDelList.txt)" % (n, len(deleted)))
     log("输出目录: " + OUT)
-    log("→ 输出已含底包外的全部改动, 把整个 [输出] 文件夹同步到远端, 远端点 [应用包] 即可。")
+    log("→ 输出含底包外的全部累计改动; 若想让拷贝更小, 可用 [制作热更版本(上次增量)] 推进基线。")
 
 
-def preview_hot(source, extra, log):
-    state = load_state()
-    base = (state or {}).get("base")
-    if base is None and state and "files" in state:
-        base = state["files"]   # 兼容旧版快照(只有 files 键)
-    if base is None:
+def make_hot_last(source, extra, include, log):
+    """模式二(上次增量): 只输出相对'上一次热更'的增量(拷贝内容小),
+    并且把底包基线也推进到本次版本 —— 之后选模式一也不会无限增大。"""
+    _, last = _load_refs()
+    if last is None:
+        log("还没有底包记录, 请先点 [制作底包版本] 让基线对齐。")
+        return
+    if not isdir(source):
+        log("工程目录不存在: " + source)
+        return
+    ign = build_ignore(source, extra, include)
+    cur = scan_source(source, ign)
+
+    changed = [r for r in cur if r not in last or cur[r] != last[r]]   # 新增/修改(相对上次热更)
+    deleted = [r for r in last if r not in cur]                        # 删除(相对上次热更)
+
+    backup_snapshot()
+    try:
+        if exists(OUT):
+            shutil.rmtree(OUT)
+        os.makedirs(OUT)
+    except OSError as e:
+        log("ERR   无法准备输出目录: " + str(e))
+        return
+
+    n = 0
+    for rel in sorted(changed):
+        if _copy_into(source, rel, OUT, log):
+            n += 1
+            log(("ADD   " if rel not in last else "UPD   ") + rel)
+    pending = sorted(deleted)
+    for rel in pending:
+        log("DEL   " + rel)
+    write_pending(pending)
+    save_state(cur, cur, pending)   # 底包基线 & 上次热更 都推进到本次版本
+    log("")
+    log("热更制作完成(上次增量, 已推进基线): 新增/更新 %d 个文件, 删除 %d 个 (见 pendingDelList.txt)" % (n, len(deleted)))
+    log("输出目录: " + OUT)
+    log("→ 本次仅含相对上一次热更的增量(体积小); 底包基线已推进到本次, 之后模式一也只算本次之后的改动。")
+
+
+def preview_hot(source, extra, include, mode, log):
+    base, last = _load_refs()
+    ref = last if mode == "incremental" else base
+    if ref is None:
         log("还没有底包记录, 请先点 [制作底包版本]。")
         return
     if not isdir(source):
         log("工程目录不存在: " + source)
         return
-    cur = scan_source(source, build_ignore(source, extra))
-    added = [r for r in cur if r not in base]
-    modified = [r for r in cur if r in base and cur[r] != base[r]]
-    deleted = [r for r in base if r not in cur]
-    log("与底包相比(累计): 新增 %d, 修改 %d, 删除 %d" % (len(added), len(modified), len(deleted)))
+    cur = scan_source(source, build_ignore(source, extra, include))
+    added = [r for r in cur if r not in ref]
+    modified = [r for r in cur if r in ref and cur[r] != ref[r]]
+    deleted = [r for r in ref if r not in cur]
+    tag = "上次增量" if mode == "incremental" else "累计自底包"
+    refname = "上次热更" if mode == "incremental" else "底包"
+    log("与%s相比(%s): 新增 %d, 修改 %d, 删除 %d" % (refname, tag, len(added), len(modified), len(deleted)))
     for r in added[:80]:
         log("  + " + r)
     for r in modified[:80]:
@@ -434,20 +505,33 @@ def undo_remote(log):
 
 
 # ---------------- 命令行 ----------------
+def open_output(log):
+    try:
+        os.startfile(OUT)
+        log("已打开输出目录: " + OUT)
+    except Exception as e:
+        log("ERR   打开输出目录失败: " + str(e))
+
+
 def run_cli(a):
     cfg = load_config()
     source = a.source or cfg["source"]
     target = a.target or cfg["target"]
     extra = a.extra if a.extra is not None else cfg["extra"]
-    save_config({"source": source, "target": target, "extra": extra})
+    include = a.include if a.include is not None else cfg["include"]
+    save_config({"source": source, "target": target, "extra": extra, "include": include})
     if a.base:
-        make_base(source, extra, print)
+        make_base(source, extra, include, print)
     elif a.hot:
-        make_hot(source, extra, print)
+        if a.hot_last:
+            make_hot_last(source, extra, include, print)
+        else:
+            make_hot(source, extra, include, print)
     elif a.clean:
         clean_output(print)
     elif a.preview:
-        preview_hot(source, extra, print)
+        preview_hot(source, extra, include,
+                   "incremental" if a.hot_last else "cumulative", print)
     elif a.apply:
         apply_remote(target, print)
     elif a.undo:
@@ -455,8 +539,10 @@ def run_cli(a):
             undo_remote(print)
         else:
             undo_make(print)
+    elif a.open:
+        open_output(print)
     else:
-        print("无操作。可用: --base / --hot / --preview / --apply / --undo [--mode remote]")
+        print("无操作。可用: --base / --hot [--hot-last] / --preview [--hot-last] / --apply / --undo [--mode remote] / --open")
 
 
 def run_gui():
@@ -487,48 +573,59 @@ def run_gui():
     ttk.Label(f1, text="额外忽略目录(可选, 逗号分隔):").grid(row=1, column=0, sticky="w", pady=3)
     ign_v = tk.StringVar(value=cfg["extra"])
     ttk.Entry(f1, textvariable=ign_v, width=70).grid(row=1, column=1, sticky="ew")
+    ttk.Label(f1, text="强制包含(例外, 即使被 .gitignore 忽略):").grid(row=2, column=0, sticky="w", pady=3)
+    inc_v = tk.StringVar(value=cfg["include"])
+    ttk.Entry(f1, textvariable=inc_v, width=70).grid(row=2, column=1, sticky="ew")
 
     box = ttk.LabelFrame(f1, text="选择要制作的版本")
-    box.grid(row=2, column=0, columnspan=3, sticky="ew", pady=6)
+    box.grid(row=3, column=0, columnspan=3, sticky="ew", pady=6)
 
     log1 = scrolledtext.ScrolledText(f1, height=22)
-    log1.grid(row=4, column=0, columnspan=3, sticky="nsew", pady=4)
+    log1.grid(row=5, column=0, columnspan=3, sticky="nsew", pady=4)
 
     def L1(s):
         log1.insert("end", s + "\n")
         log1.see("end")
 
     def remember():
-        save_config({"source": src_v.get(), "target": tgt_v.get(), "extra": ign_v.get()})
+        save_config({"source": src_v.get(), "target": tgt_v.get(),
+                     "extra": ign_v.get(), "include": inc_v.get()})
 
     def do_base():
         if messagebox.askyesno("制作底包版本", "将打包工程全部有效资源到 mygit\\输出\\n(第一次用/发版用, 较耗时)。继续?"):
             log1.delete("1.0", "end")
             remember()
-            run_task("正在制作底包版本(全部资源)", lambda lg: make_base(src_v.get(), ign_v.get(), lg), L1)
+            run_task("正在制作底包版本(全部资源)", lambda lg: make_base(src_v.get(), ign_v.get(), inc_v.get(), lg), L1)
 
     def do_hot():
         log1.delete("1.0", "end")
         remember()
-        run_task("正在制作热更版本", lambda lg: make_hot(src_v.get(), ign_v.get(), lg), L1)
+        run_task("正在制作热更版本(累计自底包)", lambda lg: make_hot(src_v.get(), ign_v.get(), inc_v.get(), lg), L1)
+
+    def do_hot_last():
+        log1.delete("1.0", "end")
+        remember()
+        run_task("正在制作热更版本(上次增量)", lambda lg: make_hot_last(src_v.get(), ign_v.get(), inc_v.get(), lg), L1)
 
     def do_prev():
         log1.delete("1.0", "end")
-        run_task("正在预览改动", lambda lg: preview_hot(src_v.get(), ign_v.get(), lg), L1)
+        run_task("正在预览改动(累计自底包)", lambda lg: preview_hot(src_v.get(), ign_v.get(), inc_v.get(), "cumulative", lg), L1)
 
     def do_undo1():
         if messagebox.askyesno("撤销", "撤销上次制作(基线回到制作前)?"):
             log1.delete("1.0", "end")
             run_task("正在撤销上次制作", lambda lg: undo_make(lg), L1)
 
-    base_btn = ttk.Button(box, text="制作底包版本 (第一次/发版用: 全部资源)", command=do_base, width=44)
+    base_btn = ttk.Button(box, text="制作底包版本 (第一次/发版用: 全部资源)", command=do_base, width=46)
     base_btn.grid(row=0, column=0, padx=6, pady=5, sticky="w")
-    hot_btn = ttk.Button(box, text="制作热更版本 (含底包外的全部累计改动)", command=do_hot, width=44)
+    hot_btn = ttk.Button(box, text="制作热更版本 (累计自底包)", command=do_hot, width=46)
     hot_btn.grid(row=1, column=0, padx=6, pady=5, sticky="w")
+    hot_last_btn = ttk.Button(box, text="制作热更版本 (上次增量, 推进基线)", command=do_hot_last, width=46)
+    hot_last_btn.grid(row=2, column=0, padx=6, pady=5, sticky="w")
     prev_btn = ttk.Button(box, text="预览改动", command=do_prev, width=20)
-    prev_btn.grid(row=2, column=0, padx=6, pady=2, sticky="w")
+    prev_btn.grid(row=3, column=0, padx=6, pady=2, sticky="w")
     undo1_btn = ttk.Button(box, text="撤销上次制作", command=do_undo1, width=20)
-    undo1_btn.grid(row=2, column=1, padx=6, pady=2, sticky="w")
+    undo1_btn.grid(row=3, column=1, padx=6, pady=2, sticky="w")
 
     def do_clean():
         if messagebox.askyesno("清理输出目录", "将清空 mygit\\输出\\ 下的全部内容(含 pendingDelList.txt), 不影响基线快照。继续?"):
@@ -536,11 +633,20 @@ def run_gui():
             run_task("正在清理输出目录", lambda lg: clean_output(lg), L1)
 
     clean_btn = ttk.Button(box, text="清理输出目录", command=do_clean, width=20)
-    clean_btn.grid(row=3, column=0, padx=6, pady=2, sticky="w")
+    clean_btn.grid(row=4, column=0, padx=6, pady=2, sticky="w")
 
-    ttk.Label(f1, text="包输出在 mygit\\输出\\ , 把它整个同步到远端机器即可; 删除清单在 输出\\pendingDelList.txt").grid(row=3, column=0, columnspan=3, sticky="w")
+    def do_open():
+        open_output(L1)
+
+    open_btn = ttk.Button(box, text="打开输出目录", command=do_open, width=20)
+    open_btn.grid(row=4, column=1, padx=6, pady=2, sticky="w")
+
+    ttk.Label(box, text="累计自底包=含底包外全部改动(会随改动增大); 上次增量=仅本次相对上次的改动(体积小)并把基线推进到本次",
+              foreground="#555").grid(row=5, column=0, columnspan=2, sticky="w", padx=6, pady=(4, 2))
+
+    ttk.Label(f1, text="包输出在 mygit\\输出\\ , 把它整个同步到远端机器即可; 删除清单在 输出\\pendingDelList.txt; 点[打开输出目录]可直接跳转").grid(row=4, column=0, columnspan=3, sticky="w")
     f1.columnconfigure(1, weight=1)
-    f1.rowconfigure(4, weight=1)
+    f1.rowconfigure(5, weight=1)
 
     # ============ 页2: 远端机 - 应用包 ============
     f2 = ttk.Frame(nb)
@@ -581,7 +687,7 @@ def run_gui():
 
     # ============ 后台执行: 动画进度条 + 状态栏, 界面不再卡死 ============
     busy = {"flag": False}
-    all_btns = [base_btn, hot_btn, prev_btn, undo1_btn, clean_btn, apply_btn, undo2_btn]
+    all_btns = [base_btn, hot_btn, hot_last_btn, prev_btn, undo1_btn, clean_btn, open_btn, apply_btn, undo2_btn]
 
     def set_busy_state(running):
         st = "disabled" if running else "normal"
@@ -644,23 +750,26 @@ def main():
 
     p = argparse.ArgumentParser(description="Unity 增量同步工具 (mygit v4)")
     p.add_argument("--base", action="store_true", help="制作底包版本(全部资源)")
-    p.add_argument("--hot", action="store_true", help="制作热更版本(只打包改动)")
+    p.add_argument("--hot", action="store_true", help="制作热更版本(相对底包累计, 默认)")
     p.add_argument("--clean", action="store_true", help="清理输出目录(不影响基线)")
-    p.add_argument("--preview", action="store_true", help="预览与上次包相比的改动")
+    p.add_argument("--preview", action="store_true", help="预览改动")
     p.add_argument("--apply", action="store_true", help="远端应用包(覆盖+删除)")
     p.add_argument("--undo", action="store_true", help="撤销上次操作(--mode remote 为远端撤销)")
     p.add_argument("--mode", choices=["dev", "remote"], help="undo 时区分制作侧/远端侧")
+    p.add_argument("--hot-last", action="store_true", help="配合 --hot/--preview: 改为'相对上次热更的增量'模式(并推进基线)")
+    p.add_argument("--open", action="store_true", help="打开输出目录(资源管理器)")
     p.add_argument("--source")
     p.add_argument("--target")
-    p.add_argument("--extra")
+    p.add_argument("--extra", help="额外忽略目录(逗号分隔)")
+    p.add_argument("--include", help="强制包含(例外)目录, 即使被 .gitignore 忽略也纳入同步, 逗号分隔, 全路径; 默认 Assets/Art")
     a = p.parse_args()
-    if any([a.base, a.hot, a.preview, a.apply, a.undo]):
+    if any([a.base, a.hot, a.preview, a.apply, a.undo, a.open]):
         run_cli(a)
     else:
         try:
             run_gui()
         except Exception as e:
-            print("无法启动 GUI (%s)。可用命令行: --base / --hot / --preview / --apply / --undo" % e)
+            print("无法启动 GUI (%s)。可用命令行: --base / --hot / --preview / --apply / --undo / --open" % e)
 
 
 if __name__ == "__main__":
