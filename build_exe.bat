@@ -15,6 +15,8 @@ if errorlevel 1 (
 )
 
 echo [2/2] 打包 exe (窗口模式, 单文件) ...
+echo 关闭可能占用的旧 mygit_client.exe (避免文件被锁导致 BUILD FAILED) ...
+taskkill /f /im mygit_client.exe >nul 2>&1
 pyinstaller --onefile --windowed --name mygit_client --distpath "%~dp0" --workpath "%~dp0build_tmp" mygit_client.py
 
 if exist "%~dp0mygit_client.exe" (
