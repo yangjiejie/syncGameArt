@@ -10,19 +10,22 @@ try {
     & ./native/build.ps1
     $project = Join-Path $PSScriptRoot 'desktop/Mygit.csproj'
     $publish = Join-Path $PSScriptRoot 'desktop/artifacts/publish'
-    $argsRestore = @('restore', $project)
+    $argsRestore = @()
     if ($Offline) {
         $packages = $env:NUGET_PACKAGES
         if (!$packages) { $packages = Join-Path $HOME '.nuget/packages' }
         $argsRestore += @('--source', $packages, '-p:NuGetAudit=false')
     }
-    dotnet @argsRestore
+    dotnet restore $project @argsRestore
     if ($LASTEXITCODE) { throw 'Restore failed.' }
     dotnet publish $project --no-restore -c Release -p:UseSharedCompilation=false -o $publish
     if ($LASTEXITCODE) { throw 'Publish failed.' }
     $exe = Join-Path $publish 'mygit_client.exe'
     if ($Verify) {
-        python -X utf8 -B tests/verify_client.py $exe
+        $checks = Join-Path $PSScriptRoot 'tests/VerifyClient.csproj'
+        dotnet restore $checks @argsRestore
+        if ($LASTEXITCODE) { throw 'Test restore failed.' }
+        dotnet run --project $checks -c Release --no-restore -p:UseSharedCompilation=false -- $exe
         if ($LASTEXITCODE) { throw 'Client verification failed.' }
     }
     if ($Install) {

@@ -10,5 +10,6 @@
 /client/config.json
 /client/snapshot.json
 /client/*.tmp
-/client/__pycache__/
+/tests/bin/
+/tests/obj/
 /输出/
