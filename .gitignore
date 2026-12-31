@@ -1,0 +1,14 @@
+/.check-v7/
+/.mygit-package-*/
+/mygit_client.*.bak
+/mygit_cli.log
+/build.log
+/client/mygit.db*
+/client/.mygit.lock
+/client/remote_undo/
+/client/undo/
+/client/config.json
+/client/snapshot.json
+/client/*.tmp
+/client/__pycache__/
+/输出/

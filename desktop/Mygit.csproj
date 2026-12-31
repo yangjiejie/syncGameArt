@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AssemblyName>mygit_client</AssemblyName>
+    <RootNamespace>Mygit</RootNamespace>
+    <Version>7.0.0</Version>
+    <Product>mygit · Unity 资源同步</Product>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+    <ApplicationIcon>mygit.ico</ApplicationIcon>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MygitChecks)' == 'true'">
+    <DefineConstants>$(DefineConstants);MYGIT_CHECKS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MygitChecks)' == 'true'">
+    <Compile Include="../tests/WindowChecks.cs" Link="WindowChecks.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
+    <Content Include="../native/out/MygitTransfer.dll" Link="MygitTransfer.dll"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <AvaloniaResource Include="mygit.ico" />
+  </ItemGroup>
+</Project>

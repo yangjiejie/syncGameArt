@@ -1,0 +1,219 @@
+<Window xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="using:Mygit"
+    x:Class="Mygit.MainWindow" Title="mygit  ·  Unity 资源同步" Icon="/mygit.ico"
+    Width="1100" Height="772" MinWidth="950" MinHeight="647" WindowStartupLocation="CenterScreen"
+    Background="#F3F6FB" Foreground="#192B47" FontFamily="Microsoft YaHei UI, Microsoft YaHei" FontSize="13">
+  <Window.Styles>
+    <Style Selector="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/></Style>
+    <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="#637691"/><Setter Property="FontSize" Value="12"/></Style>
+    <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="TextBlock.version"><Setter Property="FontFamily" Value="Segoe UI"/><Setter Property="FontSize" Value="23"/><Setter Property="FontWeight" Value="Bold"/></Style>
+    <Style Selector="Border.panel"><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#DFE6F0"/><Setter Property="CornerRadius" Value="12"/><Setter Property="BorderThickness" Value="1"/></Style>
+    <Style Selector="Border.sep"><Setter Property="Width" Value="1"/><Setter Property="Height" Value="26"/><Setter Property="Background" Value="#DFE6F0"/><Setter Property="Margin" Value="22,0"/></Style>
+    <Style Selector="Button">
+      <Setter Property="Foreground" Value="#354967"/><Setter Property="Background" Value="White"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="BorderBrush" Value="#D8E1EF"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="7"/><Setter Property="Padding" Value="13,8"/>
+      <Setter Property="MinHeight" Value="33"/><Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.flat"><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="10,6"/></Style>
+    <Style Selector="Button.nav"><Setter Property="FontSize" Value="14"/><Setter Property="Padding" Value="16,9"/></Style>
+    <Style Selector="Button.active"><Setter Property="Background" Value="#EAF1FF"/><Setter Property="Foreground" Value="#235EDB"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="Button.primary"><Setter Property="Background" Value="#275FE7"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="Transparent"/></Style>
+    <Style Selector="Button.danger"><Setter Property="Foreground" Value="#BA434C"/></Style>
+    <Style Selector="Button.card"><Setter Property="Padding" Value="16,13"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="CornerRadius" Value="11"/></Style>
+    <Style Selector="Button.preview"><Setter Property="Padding" Value="10,5"/><Setter Property="Foreground" Value="#245CD1"/><Setter Property="Background" Value="#F5F8FF"/><Setter Property="BorderBrush" Value="#DDE7FC"/></Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#EAF1FF"/><Setter Property="BorderBrush" Value="#CBDCFB"/><Setter Property="Foreground" Value="#1E51BB"/></Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#194DCE"/><Setter Property="Foreground" Value="White"/></Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#1337A5"/><Setter Property="Foreground" Value="White"/></Style>
+    <Style Selector="TextBox"><Setter Property="BorderBrush" Value="#DCE3EF"/><Setter Property="CornerRadius" Value="7"/><Setter Property="Padding" Value="11,7"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Background" Value="#FAFBFE"/></Style>
+    <Style Selector="ComboBox"><Setter Property="CornerRadius" Value="7"/><Setter Property="BorderBrush" Value="#DCE3EF"/><Setter Property="MinHeight" Value="35"/></Style>
+    <Style Selector="ListBox"><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="0"/><Setter Property="Background" Value="White"/></Style>
+    <Style Selector="ListBoxItem"><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0"/><Setter Property="CornerRadius" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="MinHeight" Value="36"/></Style>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="#E9F1FF"/></Style>
+  </Window.Styles>
+  <Grid RowDefinitions="62,*,42">
+    <Border Background="White" BorderThickness="0,0,0,1" BorderBrush="#DDE5F0" Padding="24,0">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <Border Background="#2A64ED" Width="34" Height="34" CornerRadius="10"><ui:Symbol Kind="cube" Ink="White" Width="25" Height="25"/></Border>
+          <TextBlock Text="mygit" FontFamily="Segoe UI" FontSize="23" FontWeight="Bold" Margin="0,-3,0,0"/>
+          <TextBlock Text="Unity 资源同步" Classes="muted" Margin="2,3,0,0"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+          <Button Name="BuildNav" Classes="flat nav active" Content="制作包" />
+          <Button Name="RemoteNav" Classes="flat nav" Content="应用包" />
+          <Button Name="HistoryNav" Classes="flat nav" Content="版本记录" />
+        </StackPanel>
+        <Button Name="OpenFolder" Grid.Column="2" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="7"><ui:Symbol Kind="folder"/><TextBlock Text="输出目录"/></StackPanel>
+        </Button>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="1" Margin="22,16,22,14" RowDefinitions="Auto,Auto,*">
+      <Border Classes="panel" Padding="18,14">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+            <TextBlock Name="PathLabel" Text="工程目录" Margin="0,0,14,0" FontWeight="SemiBold"/>
+            <TextBox Grid.Column="1" Name="Source" Watermark="选择 Unity 工程目录"/>
+            <TextBox Grid.Column="1" Name="Target" Watermark="选择接收文件的 Unity 工程" IsVisible="False"/>
+            <Button Name="Browse" Grid.Column="2" Margin="9,0,0,0" Content="浏览"/>
+            <Button Name="Settings" Grid.Column="3" Margin="9,0,0,0"><StackPanel Orientation="Horizontal" Spacing="7"><ui:Symbol Kind="settings"/><TextBlock Text="同步设置"/></StackPanel></Button>
+          </Grid>
+          <Grid Name="Options" Grid.Row="1" IsVisible="False" RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,10,0,0">
+            <TextBlock Text="额外忽略" Margin="0,0,14,0"/>
+            <TextBox Grid.Column="1" Name="Extra" Watermark="文件、目录或通配符，用逗号分隔"/>
+            <TextBlock Grid.Column="2" Text="并发线程" Margin="16,0,10,0"/>
+            <NumericUpDown Grid.Column="3" Name="Workers" FormatString="0" Minimum="1" Maximum="64" Width="100" Value="24"/>
+            <TextBlock Grid.Row="1" Text="强制包含" Margin="0,8,14,0"/>
+            <TextBox Name="Include" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,8,10,0" Watermark="例如 Assets/Art,doc"/>
+            <Button Name="SaveSettings" Grid.Row="1" Grid.Column="3" Classes="primary" Content="保存设置" Margin="0,8,0,0" HorizontalAlignment="Stretch"/>
+          </Grid>
+          <Grid Grid.Row="2" Name="Stats" Margin="0,12,0,0" ColumnDefinitions="Auto,Auto,*,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Classes="muted" Text="底包版本"/><TextBlock Name="BaseVer" Classes="version" Text="—"/>
+              <ui:Symbol Kind="right" Margin="10,0" Ink="#91A1BB" Width="20"/>
+              <TextBlock Classes="muted" Text="最新版本"/><TextBlock Name="LastVer" Classes="version" Text="—" Foreground="#2563E8"/>
+              <Border Background="#F1F4FA" CornerRadius="5" Padding="8,4" Name="LegacyTag" VerticalAlignment="Center" IsVisible="False">
+                <TextBlock Classes="muted" Name="VersionNote" Text="旧快照起编"/>
+              </Border>
+            </StackPanel>
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="有效文件" Classes="muted"/><TextBlock Name="Count" Text="—" FontWeight="SemiBold"/>
+              <Border Classes="sep" Margin="5,0" Height="16"/>
+              <TextBlock Text="资源大小" Classes="muted"/><TextBlock Name="Size" Text="—" FontWeight="SemiBold"/>
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </Border>
+      <Grid Grid.Row="1" Name="Cards" ColumnDefinitions="*,*,*" Margin="0,13">
+        <Button Name="BaseBtn" Classes="primary card" HorizontalAlignment="Stretch" Margin="0,0,8,0" Height="84">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <Border Background="#29FFFFFF" CornerRadius="12" Width="43" Height="43"><ui:Symbol Kind="cube" Ink="White" Width="28" Height="28"/></Border>
+            <StackPanel Grid.Column="1" Margin="13,0,0,0" Spacing="4" VerticalAlignment="Center">
+              <TextBlock Classes="title" Text="制作底包"/><TextBlock Foreground="#E3EBFF" Text="打包所有有效文件" FontSize="12"/>
+            </StackPanel>
+            <ui:Symbol Grid.Column="2" Kind="right" Ink="White" Width="21" Height="21"/>
+          </Grid>
+        </Button>
+        <Border Grid.Column="1" Margin="4,0" Classes="panel">
+          <Grid ColumnDefinitions="*,Auto">
+            <Button Name="FullBtn" Classes="card flat" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <Border Background="#EAF1FF" CornerRadius="12" Width="43" Height="43"><ui:Symbol Kind="layers" Ink="#275FE7" Width="27" Height="27"/></Border>
+                <StackPanel VerticalAlignment="Center" Spacing="4"><TextBlock Classes="title" Text="全量热更"/><TextBlock Name="FullHint" Classes="muted" Text="对比底包"/></StackPanel>
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="1" Name="PreviewFull" Classes="preview" Margin="6,0,14,0" VerticalAlignment="Center" ToolTip.Tip="预览全量热更">
+              <StackPanel Orientation="Horizontal" Spacing="5"><ui:Symbol Kind="eye" Ink="#285FDC"/><TextBlock Text="预览"/></StackPanel>
+            </Button>
+          </Grid>
+        </Border>
+        <Border Grid.Column="2" Margin="8,0,0,0" Classes="panel">
+          <Grid ColumnDefinitions="*,Auto">
+            <Button Name="DeltaBtn" Classes="card flat" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <Border Background="#DFF7F1" CornerRadius="12" Width="43" Height="43"><ui:Symbol Kind="delta" Ink="#078C79" Width="25" Height="25"/></Border>
+                <StackPanel VerticalAlignment="Center" Spacing="4"><TextBlock Classes="title" Text="增量热更"/><TextBlock Name="DeltaHint" Classes="muted" Text="对比上一版本"/></StackPanel>
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="1" Name="PreviewDelta" Classes="preview" Margin="6,0,14,0" VerticalAlignment="Center" ToolTip.Tip="预览增量热更">
+              <StackPanel Orientation="Horizontal" Spacing="5"><ui:Symbol Kind="eye" Ink="#285FDC"/><TextBlock Text="预览"/></StackPanel>
+            </Button>
+          </Grid>
+        </Border>
+      </Grid>
+      <Border Classes="panel" Grid.Row="1" Name="ApplyCard" Padding="21,18" Margin="0,13" IsVisible="False">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+          <Border Background="#EAF1FF" CornerRadius="12" Width="46" Height="46"><ui:Symbol Kind="download" Ink="#275FE7" Width="27" Height="27"/></Border>
+          <StackPanel Grid.Column="1" Margin="14,0,16,0" VerticalAlignment="Center" Spacing="5">
+            <TextBlock Classes="title" Text="待应用的文件包"/>
+            <TextBlock Classes="muted" Name="OutputStats" Text="正在读取输出目录…"/>
+          </StackPanel>
+          <Button Name="UndoRemote" Grid.Column="2" Content="撤销上次应用" Margin="0,0,10,0" VerticalAlignment="Center"/>
+          <Button Name="ApplyBtn" Grid.Column="3" Classes="primary" Content="应用到工程" Padding="20,9" VerticalAlignment="Center"/>
+        </Grid>
+      </Border>
+      <Border Classes="panel" Grid.Row="2" Name="Details">
+        <Grid RowDefinitions="56,*,50">
+          <Grid ColumnDefinitions="*,Auto" Margin="13,0">
+            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+              <Button Name="IgnoredTab" Classes="flat active" Content="忽略清单"/>
+              <Button Name="KeepTab" Classes="flat" Content="保留规则"/>
+              <Button Name="ChangesTab" Classes="flat" Content="改动预览"/>
+              <Button Name="LogTab" Classes="flat" Content="任务日志"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="8" Orientation="Horizontal" VerticalAlignment="Center">
+              <ComboBox Name="Filter" Width="100" SelectedIndex="0"/>
+              <TextBox Name="Search" Width="174" Watermark="搜索路径或规则">
+                <TextBox.InnerLeftContent><ui:Symbol Kind="search" Ink="#7A8BA4" Margin="9,0,0,0"/></TextBox.InnerLeftContent>
+              </TextBox>
+              <Button Name="Copy" Classes="flat" ToolTip.Tip="复制清单"><ui:Symbol Kind="copy"/></Button>
+              <Button Name="Refresh" Classes="flat" ToolTip.Tip="刷新（F5）"><ui:Symbol Kind="refresh"/></Button>
+            </StackPanel>
+          </Grid>
+          <Grid Grid.Row="1" RowDefinitions="34,*" Name="Table">
+            <Border Background="#F5F8FC" BorderBrush="#E6ECF5" BorderThickness="0,1">
+              <Grid ColumnDefinitions="*,106,140,200" Margin="21,0,20,0">
+                <TextBlock Classes="muted" Text="相对路径"/>
+                <TextBlock Classes="muted" Grid.Column="1" Name="KindLabel" Text="类型"/>
+                <TextBlock Classes="muted" Grid.Column="2" Name="OriginLabel" Text="来源"/>
+                <TextBlock Classes="muted" Grid.Column="3" Name="DetailLabel" Text="命中规则"/>
+              </Grid>
+            </Border>
+            <ListBox Name="Rows" Grid.Row="1" SelectionMode="Multiple,Toggle" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+            <TextBlock Name="Empty" Classes="muted" Grid.Row="1" HorizontalAlignment="Center" Text="正在扫描工程…"/>
+          </Grid>
+          <TextBox Name="LogView" Grid.Row="1" Margin="16,0" IsReadOnly="True" FontSize="13"
+             FontFamily="Cascadia Mono, Microsoft YaHei UI" TextWrapping="Wrap" IsVisible="False"
+             AcceptsReturn="True" VerticalContentAlignment="Top" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+          <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="18,0,14,0">
+            <TextBlock Name="Summary" Classes="muted" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+            <StackPanel Grid.Column="1" Spacing="8" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button Name="ParentBtn" Content="保留上级文件夹" IsEnabled="False"/>
+              <Button Name="KeepBtn" Classes="primary" Content="保留所选" IsEnabled="False"/>
+              <Button Name="AddKeep" Content="添加文件夹" IsVisible="False"/>
+              <Button Name="RemoveKeep" Classes="danger" Content="取消保留" IsVisible="False"/>
+              <Button Name="RunPreview" Classes="primary" Content="制作热更" IsVisible="False"/>
+              <Button Name="ClearLog" Content="清空日志" IsVisible="False"/>
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </Border>
+      <Border Grid.Row="2" Name="HistoryPanel" Classes="panel" Margin="0,14,0,0" IsVisible="False">
+        <Grid RowDefinitions="59,34,*,42">
+          <Grid Margin="18,0">
+            <TextBlock Text="版本记录" Classes="title"/>
+            <Button Name="RefreshHistory" Content="刷新记录" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+          </Grid>
+          <Border Grid.Row="1" Background="#F5F8FC">
+            <Grid ColumnDefinitions="170,120,90,90,*,100,90" Margin="18,0">
+              <TextBlock Classes="muted" Text="制作时间"/><TextBlock Grid.Column="1" Classes="muted" Text="操作"/>
+              <TextBlock Grid.Column="2" Classes="muted" Text="底包版本"/><TextBlock Grid.Column="3" Classes="muted" Text="最新版本"/>
+              <TextBlock Grid.Column="4" Classes="muted" Text="变更内容"/><TextBlock Grid.Column="5" Classes="muted" Text="输出大小"/>
+              <TextBlock Grid.Column="6" Classes="muted" Text="用时"/>
+            </Grid>
+          </Border>
+          <ListBox Grid.Row="2" Name="HistoryRows" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+          <TextBlock Grid.Row="2" Name="EmptyHistory" Classes="muted" HorizontalAlignment="Center" Text="还没有制作记录"/>
+          <TextBlock Name="HistoryNote" Grid.Row="3" Classes="muted" Margin="18,0" Text="仅显示本机最近 500 条记录。"/>
+        </Grid>
+      </Border>
+    </Grid>
+    <Border Grid.Row="2" Background="White" BorderBrush="#DFE6F0" BorderThickness="0,1,0,0">
+      <Grid ColumnDefinitions="Auto,*,Auto" Margin="22,0">
+        <Ellipse Name="Signal" Width="8" Height="8" Fill="#00A67A" Margin="0,0,10,0"/>
+        <TextBlock Grid.Column="1" Name="Status" Text="就绪" Classes="muted" TextTrimming="CharacterEllipsis"/>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Name="FooterActions">
+          <Button Name="Undo" Classes="flat"><StackPanel Orientation="Horizontal" Spacing="6"><ui:Symbol Kind="undo"/><TextBlock Text="撤销上次制作"/></StackPanel></Button>
+          <Button Name="Clean" Classes="flat"><StackPanel Orientation="Horizontal" Spacing="6"><ui:Symbol Kind="delete"/><TextBlock Text="清理输出"/></StackPanel></Button>
+        </StackPanel>
+        <StackPanel Grid.Column="2" Name="Running" IsVisible="False" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <ProgressBar Name="Bar" Width="190" Minimum="0" Maximum="1" Foreground="#275FE7" Height="6" VerticalAlignment="Center"/>
+          <Button Name="Cancel" Content="取消" Classes="flat danger"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>
